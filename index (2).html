@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ER-Style Poly Concrete Raising Calculator (No Tax)</title>
+  <style>
+    :root {
+      --bg:#0b1220; --card:#121a2b; --muted:#1c2845; --text:#eef2ff; --sub:#9fb5ff;
+      --accent:#7aa2ff; --good:#2ecc71; --warn:#f39c12; --bad:#e74c3c; --line:#2a3961;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin:0; font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background: linear-gradient(180deg, #0b1220, #0b1220 200px, #0d1528 100%);
+      color: var(--text);
+    }
+    header {
+      padding: 20px 16px 8px; border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #0e1932 0%, #0c1427 100%);
+      position: sticky; top:0; z-index:99;
+    }
+    header h1 { margin:0; font-size: 20px; letter-spacing: .2px; }
+    header .sub { color: var(--sub); font-size: 13px; margin-top: 6px;}
+    main { padding: 18px 14px 120px; max-width: 1200px; margin: 0 auto; }
+
+    .grid { display: grid; gap: 12px; }
+    .grid.cols-2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .grid.cols-4 { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    @media (max-width: 900px){ .grid.cols-4,.grid.cols-3,.grid.cols-2{ grid-template-columns: 1fr; } }
+
+    .card {
+      background: rgba(18,26,43,.9);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.25);
+    }
+    .card h2 { margin: 2px 0 6px; font-size: 16px; }
+    .help { color: var(--sub); font-size: 12px; line-height: 1.4; }
+
+    label { display:block; font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+    input, select, button, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: #0f1931; color: var(--text); outline: none;
+    }
+    input::placeholder { color: #9fb5ff88; }
+    textarea { resize: vertical; min-height: 80px; }
+    .row { display:flex; gap: 8px; align-items: center; }
+    .row > * { flex:1; }
+    .btn {
+      cursor: pointer; border: 1px solid var(--accent);
+      background: linear-gradient(180deg,#284b9a,#233f80);
+      color: white; font-weight: 600; letter-spacing: .2px;
+      transition: transform .05s ease, filter .2s ease;
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn:active { transform: translateY(1px); }
+    .btn.ghost { background: transparent; border-color: var(--line); }
+    .btn.small { padding: 8px 10px; font-size: 13px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { position: sticky; top: 64px; background: #0d1528; z-index: 5; }
+    td input, td select { width: 100%; }
+
+    .pill { display:inline-flex; align-items:center; gap:6px; padding: 6px 8px; font-size: 12px;
+      border-radius: 999px; background: #142248; border:1px solid var(--line); color: var(--sub); }
+    .pill b { color: var(--text); }
+    .tag { font-size: 11px; padding: 4px 6px; border-radius: 8px; border:1px solid var(--line); color: var(--sub); }
+
+    .totals {
+      position: sticky; bottom: 0; z-index: 20;
+      background: linear-gradient(180deg, rgba(13,21,40,.8), rgba(13,21,40,.95));
+      border-top: 1px solid var(--line);
+      padding: 12px 14px;
+      backdrop-filter: blur(6px);
+    }
+    .totals .grid { align-items: end; }
+    .money { text-align: right; font-variant-numeric: tabular-nums; }
+    .sublabel { font-size: 11px; color: var(--sub); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+
+    .divider { height: 1px; background: var(--line); margin: 8px 0 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ER-Style Poly Concrete Raising Calculator</h1>
+    <div class="sub">No tax. Built for big sidewalks & driveways with multiple slabs/conditions. Pure HTML/JS.</div>
+  </header>
+
+  <main>
+    <section class="grid cols-3">
+      <div class="card">
+        <h2>Settings</h2>
+        <div class="grid cols-2">
+          <div>
+            <label for="ratePerLb">Default Rate ($/lb)</label>
+            <input id="ratePerLb" type="number" step="0.01" value="14.00">
+          </div>
+          <div>
+            <label for="currency">Currency</label>
+            <select id="currency">
+              <option value="USD" selected>USD</option>
+            </select>
+          </div>
+          <div>
+            <label for="minMode">Minimums</label>
+            <select id="minMode">
+              <option value="none">None</option>
+              <option value="per_line" selected>Per Line</option>
+              <option value="per_job">Per Job</option>
+            </select>
+          </div>
+          <div>
+            <label for="minAmount">Minimum Amount ($)</label>
+            <input id="minAmount" type="number" step="0.01" value="150.00">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 style="margin:6px 0 8px;">Foam Conversion (lbs per cubic yard)</h3>
+        <div class="grid cols-4" id="foamTable">
+          <div>
+            <label for="rr201">RR201</label>
+            <input id="rr201" type="number" step="1" value="100">
+          </div>
+          <div>
+            <label for="rr401">RR401</label>
+            <input id="rr401" type="number" step="1" value="120">
+          </div>
+          <div>
+            <label for="rr501">RR501</label>
+            <input id="rr501" type="number" step="1" value="145">
+          </div>
+          <div>
+            <label for="rr601">RR601</label>
+            <input id="rr601" type="number" step="1" value="170">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 style="margin:6px 0 8px;">Side Volume Factors</h3>
+        <div class="help">Estimate Rocket asks for 1–3 sides; these factors represent affected volume.</div>
+        <div class="grid cols-3">
+          <div>
+            <label for="sf1">1 side factor</label>
+            <input id="sf1" type="number" step="0.01" value="0.50">
+          </div>
+          <div>
+            <label for="sf2">2 sides (corner)</label>
+            <input id="sf2" type="number" step="0.01" value="0.75">
+          </div>
+          <div>
+            <label for="sf3">3 sides (entire slab)</label>
+            <input id="sf3" type="number" step="0.01" value="1.00">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Quick Add: Sidewalk Matrix</h2>
+        <div class="help">Great for long 5×5 runs. Adds multiple rows at once—edit details after adding.</div>
+        <div class="grid cols-3">
+          <div>
+            <label for="qLen">Default Slab Length (ft)</label>
+            <input id="qLen" type="number" step="0.1" value="5">
+          </div>
+          <div>
+            <label for="qWid">Default Slab Width (ft)</label>
+            <input id="qWid" type="number" step="0.1" value="5">
+          </div>
+          <div>
+            <label for="qDepth">Depth (in)</label>
+            <input id="qDepth" type="number" step="0.1" value="1.0">
+          </div>
+          <div>
+            <label for="qFoam">Foam</label>
+            <select id="qFoam">
+              <option value="RR201">RR201</option>
+              <option value="RR401" selected>RR401</option>
+              <option value="RR501">RR501</option>
+              <option value="RR601">RR601</option>
+            </select>
+          </div>
+          <div>
+            <label for="qRate">Rate ($/lb)</label>
+            <input id="qRate" type="number" step="0.01" value="14.00">
+          </div>
+          <div></div>
+          <div>
+            <label for="qCount1">Count: 1-side</label>
+            <input id="qCount1" type="number" step="1" value="0">
+          </div>
+          <div>
+            <label for="qCount2">Count: 2-sides (corner)</label>
+            <input id="qCount2" type="number" step="1" value="0">
+          </div>
+          <div>
+            <label for="qCount3">Count: 3-sides (entire slab)</label>
+            <input id="qCount3" type="number" step="1" value="0">
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" id="btnQuickAdd">Add These Slabs</button>
+          <button class="btn ghost" id="btnQuickExample">Example: 5×5, 4 corners</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Add-ons</h2>
+        <div class="help">Optional extras (per job). Add anything—caulk, void fill, grinding, seal, mobilization, warranty.</div>
+        <div class="grid cols-3">
+          <div>
+            <label for="addonType">Type</label>
+            <select id="addonType">
+              <option value="Custom" selected>Custom</option>
+              <option value="Joint Caulk (LF)">Joint Caulk (LF)</option>
+              <option value="Trip Grind (LF)">Trip Grind (LF)</option>
+              <option value="Void Fill (CF)">Void Fill (CF)</option>
+              <option value="Mobilization (EA)">Mobilization (EA)</option>
+              <option value="Warranty">Warranty</option>
+            </select>
+          </div>
+          <div>
+            <label for="addonQty">Quantity</label>
+            <input id="addonQty" type="number" step="0.01" value="0">
+          </div>
+          <div>
+            <label for="addonRate">Rate ($/unit)</label>
+            <input id="addonRate" type="number" step="0.01" value="0.00">
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <input id="addonDesc" placeholder="Description (optional)" />
+          <button id="btnAddAddon" class="btn small" style="flex:0 0 auto; min-width: 140px;">Add Add-on</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:12px;">
+      <div class="row" style="justify-content: space-between; gap:8px;">
+        <h2 style="margin: 2px 0;">Sections / Slabs</h2>
+        <div class="row" style="flex:0 0 auto; gap:6px;">
+          <button class="btn small" id="btnAddRow">Add Row</button>
+          <button class="btn small ghost" id="btnClear">Clear All</button>
+          <button class="btn small ghost" id="btnSample">Load Sample</button>
+        </div>
+      </div>
+
+      <div style="overflow:auto; border-radius: 12px; border:1px solid var(--line);">
+        <table id="lineTable">
+          <thead>
+            <tr>
+              <th style="min-width:220px;">Name</th>
+              <th>L (ft)</th>
+              <th>W (ft)</th>
+              <th>Area (sqft)</th>
+              <th>Sides</th>
+              <th>Depth (in)</th>
+              <th>Foam</th>
+              <th>Rate $/lb</th>
+              <th>Qty Override (lb)</th>
+              <th>Total Override ($)</th>
+              <th class="money">Line Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="help" style="margin-top:8px;">
+        Formula per line: <span class="mono">volume_cy = area_sqft × (depth_in / 12) / 27 × side_factor</span> →
+        <span class="mono">lbs = volume_cy × foam_conv</span> →
+        <span class="mono">total = lbs × rate</span>. Overrides and minimums apply after that.
+      </div>
+    </section>
+
+    <section class="card grid cols-2">
+      <div>
+        <h2>Export</h2>
+        <div class="row">
+          <button class="btn small" id="btnCopyJSON">Copy JSON</button>
+          <button class="btn small" id="btnCopyCSV">Copy CSV</button>
+          <button class="btn small ghost" id="btnPrint">Print</button>
+        </div>
+        <div class="help" style="margin-top:6px;">Use JSON/CSV to feed your invoicing app. Totals include add-ons and minimums.</div>
+      </div>
+      <div>
+        <h2>Notes for Invoice</h2>
+        <textarea id="notes" placeholder="e.g., Lift & stabilize settled slabs. Foam RR401 at 1–2 in depth. Includes joint caulk where noted."></textarea>
+      </div>
+    </section>
+  </main>
+
+  <footer class="totals">
+    <div class="grid cols-4">
+      <div>
+        <div class="pill">Slab Subtotal <b id="slabSubtotal">$0.00</b></div>
+        <div class="pill" style="margin-top:6px;">Add-ons <b id="addonSubtotal">$0.00</b></div>
+      </div>
+      <div>
+        <div class="pill">Subtotal <b id="subtotal">$0.00</b></div>
+        <div class="pill" style="margin-top:6px;">Minimums Applied <b id="minimumsApplied">$0.00</b></div>
+      </div>
+      <div></div>
+      <div class="money">
+        <div style="font-size: 13px; color: var(--sub);">Total</div>
+        <div style="font-size: 26px; font-weight: 800;" id="grandTotal">$0.00</div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+  (function(){
+    "use strict";
+
+    // Utilities
+    function num(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+    function money(n){ return (currency==='USD' ? '$' : '') + n.toFixed(2); }
+    function byId(id){ return document.getElementById(id); }
+    function sideFactor(s){ if(s===1) return sf1; if(s===2) return sf2; return sf3; }
+    function clamp(val, min, max){ return Math.max(min, Math.min(max, val)); }
+
+    // State
+    var rows = []; // slab/section rows
+    var addons = [];
+    var currency = 'USD';
+
+    // DOM refs
+    var tbody = byId('tbody');
+    var slabSubtotalEl = byId('slabSubtotal');
+    var addonSubtotalEl = byId('addonSubtotal');
+    var subtotalEl = byId('subtotal');
+    var grandTotalEl = byId('grandTotal');
+    var minimumsAppliedEl = byId('minimumsApplied');
+
+    // Settings getters (live)
+    function getSettings(){
+      return {
+        ratePerLb: num(byId('ratePerLb').value),
+        minMode: byId('minMode').value,
+        minAmount: num(byId('minAmount').value),
+        currency: byId('currency').value,
+        foamConv: {
+          RR201: num(byId('rr201').value),
+          RR401: num(byId('rr401').value),
+          RR501: num(byId('rr501').value),
+          RR601: num(byId('rr601').value),
+        },
+        sideFactors: {
+          s1: num(byId('sf1').value),
+          s2: num(byId('sf2').value),
+          s3: num(byId('sf3').value)
+        }
+      };
+    }
+
+    // cached factors (updated on calc)
+    var sf1=0.5, sf2=0.75, sf3=1.0;
+
+    function renderRows(){
+      tbody.innerHTML = '';
+      for(var i=0;i<rows.length;i++){
+        var r = rows[i];
+        var tr = document.createElement('tr');
+
+        // Name
+        var tdName = document.createElement('td');
+        var nameInput = document.createElement('input');
+        nameInput.value = r.name || '';
+        nameInput.placeholder = 'e.g., Front sidewalk - slab A';
+        nameInput.addEventListener('input', (function(idx){
+          return function(ev){ rows[idx].name = ev.target.value; };
+        })(i));
+        tdName.appendChild(nameInput);
+        tr.appendChild(tdName);
+
+        // L, W
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.1'; inp.value = r.len;
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].len = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.1'; inp.value = r.wid;
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].wid = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        // Area (readonly)
+        var tdArea = document.createElement('td');
+        tdArea.className = 'mono';
+        tdArea.textContent = (r.len * r.wid).toFixed(2);
+        tr.appendChild(tdArea);
+
+        // Sides
+        var tdSides = document.createElement('td');
+        var selSides = document.createElement('select');
+        [1,2,3].forEach(function(n){
+          var opt = document.createElement('option');
+          opt.value = String(n); opt.textContent = String(n);
+          if(r.sides===n) opt.selected = true;
+          selSides.appendChild(opt);
+        });
+        selSides.addEventListener('change', (function(idx){
+          return function(ev){ rows[idx].sides = parseInt(ev.target.value,10); calculate(); };
+        })(i));
+        tdSides.appendChild(selSides);
+        tr.appendChild(tdSides);
+
+        // Depth
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.1'; inp.value = r.depthIn;
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].depthIn = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        // Foam
+        var tdFoam = document.createElement('td');
+        var selFoam = document.createElement('select');
+        ['RR201','RR401','RR501','RR601'].forEach(function(code){
+          var opt = document.createElement('option');
+          opt.value = code; opt.textContent = code;
+          if(r.foam===code) opt.selected = true;
+          selFoam.appendChild(opt);
+        });
+        selFoam.addEventListener('change', (function(idx){
+          return function(ev){ rows[idx].foam = ev.target.value; calculate(); };
+        })(i));
+        tdFoam.appendChild(selFoam);
+        tr.appendChild(tdFoam);
+
+        // Rate
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.01'; inp.value = r.rate;
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].rate = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        // Qty override
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.1'; inp.placeholder='lbs (optional)'; inp.value = r.qtyOverride || '';
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].qtyOverride = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        // Total override
+        tr.appendChild((function(){
+          var td = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type='number'; inp.step='0.01'; inp.placeholder='$ (optional)'; inp.value = r.totalOverride || '';
+          inp.addEventListener('input', (function(idx){
+            return function(ev){ rows[idx].totalOverride = num(ev.target.value); calculate(); };
+          })(i));
+          td.appendChild(inp); return td;
+        })());
+
+        // Line total
+        var tdTotal = document.createElement('td'); tdTotal.className='money mono';
+        tdTotal.textContent = money(0);
+        tr.appendChild(tdTotal);
+
+        // Delete
+        var tdDel = document.createElement('td');
+        var delBtn = document.createElement('button'); delBtn.textContent = '✕';
+        delBtn.className = 'btn small ghost'; delBtn.style.minWidth='0'; delBtn.style.padding='6px 8px';
+        delBtn.addEventListener('click', (function(idx){
+          return function(){ rows.splice(idx,1); renderRows(); calculate(); };
+        })(i));
+        tdDel.appendChild(delBtn);
+        tr.appendChild(tdDel);
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    function addRow(init){
+      rows.push({
+        name: init && init.name || '',
+        len: init && num(init.len) || 5,
+        wid: init && num(init.wid) || 5,
+        sides: init && parseInt(init.sides,10) || 1,
+        depthIn: init && num(init.depthIn) || 1.0,
+        foam: (init && init.foam) || 'RR401',
+        rate: init && num(init.rate) || num(byId('ratePerLb').value),
+        qtyOverride: init && num(init.qtyOverride) || 0,
+        totalOverride: init && num(init.totalOverride) || 0
+      });
+    }
+
+    function addAddonLine(type, qty, rate, desc){
+      addons.push({ type:type, qty:num(qty), rate:num(rate), desc: (desc||'').trim() });
+    }
+
+    function calculate(){
+      var s = getSettings();
+      currency = s.currency;
+      sf1 = s.sideFactors.s1; sf2 = s.sideFactors.s2; sf3 = s.sideFactors.s3;
+
+      // Iterate rows
+      var slabSubtotal = 0;
+      var minsApplied = 0;
+
+      for(var i=0;i<rows.length;i++){
+        var r = rows[i];
+        var area = r.len * r.wid; // sqft
+        var vol_cy = area * (r.depthIn/12) / 27 * sideFactor(r.sides);
+        var foamConv = s.foamConv[r.foam] || 0;
+        var lbs = vol_cy * foamConv;
+        var lineRate = num(r.rate);
+        var lineTotal = lbs * lineRate;
+
+        var usedQty = lbs;
+        var usedTotal = lineTotal;
+
+        if(r.qtyOverride && r.qtyOverride > 0){
+          usedQty = r.qtyOverride;
+          usedTotal = usedQty * lineRate;
+        }
+        if(r.totalOverride && r.totalOverride > 0){
+          usedTotal = r.totalOverride;
+        }
+
+        // apply per-line minimum
+        if(s.minMode === 'per_line' && s.minAmount > 0){
+          if(usedTotal < s.minAmount){
+            minsApplied += (s.minAmount - usedTotal);
+            usedTotal = s.minAmount;
+          }
+        }
+
+        // update UI cells (area + total)
+        var tr = tbody.children[i];
+        if(tr){
+          tr.children[3].textContent = area.toFixed(2);
+          tr.children[10].textContent = money(usedTotal);
+        }
+
+        slabSubtotal += usedTotal;
+      }
+
+      // Add-ons
+      var addonSubtotal = 0;
+      for(var j=0;j<addons.length;j++){
+        addonSubtotal += addons[j].qty * addons[j].rate;
+      }
+
+      var preMinSubtotal = slabSubtotal + addonSubtotal;
+
+      // per-job minimum
+      if(s.minMode === 'per_job' && s.minAmount > 0){
+        if(preMinSubtotal < s.minAmount){
+          minsApplied += (s.minAmount - preMinSubtotal);
+          preMinSubtotal = s.minAmount;
+        }
+      }
+
+      var grand = preMinSubtotal; // No tax
+
+      // Render totals
+      slabSubtotalEl.textContent = money(slabSubtotal);
+      addonSubtotalEl.textContent = money(addonSubtotal);
+      subtotalEl.textContent = money(slabSubtotal + addonSubtotal);
+      grandTotalEl.textContent = money(grand);
+      minimumsAppliedEl.textContent = money(minsApplied);
+    }
+
+    // Addon UI rendering (simple list under Add-ons card)
+    function refreshAddonUI(){
+      var card = document.querySelectorAll('.card')[2]; // Add-ons card
+      var existing = card.querySelector('.addonList');
+      if(existing) existing.remove();
+
+      var wrap = document.createElement('div');
+      wrap.className = 'addonList';
+      wrap.style.marginTop = '10px';
+
+      if(addons.length===0){
+        var empty = document.createElement('div');
+        empty.className = 'help';
+        empty.textContent = 'No add-ons yet.';
+        wrap.appendChild(empty);
+      }else{
+        var table = document.createElement('table');
+        var thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>Type</th><th>Qty</th><th>Rate</th><th>Description</th><th class="money">Total</th><th></th></tr>';
+        table.appendChild(thead);
+
+        var tb = document.createElement('tbody');
+        for(var i=0;i<addons.length;i++){
+          var a = addons[i];
+          var tr = document.createElement('tr');
+
+          function td(t){ var td=document.createElement('td'); td.textContent=t; return td; }
+          tr.appendChild(td(a.type));
+          tr.appendChild(td(String(a.qty)));
+          tr.appendChild(td(money(a.rate)));
+          tr.appendChild(td(a.desc||''));
+          tr.appendChild((function(){
+            var td1 = document.createElement('td'); td1.className='money mono';
+            td1.textContent = money(a.qty*a.rate); return td1;
+          })());
+
+          var tdDel = document.createElement('td');
+          var delBtn = document.createElement('button'); delBtn.textContent = '✕';
+          delBtn.className = 'btn small ghost'; delBtn.style.minWidth='0'; delBtn.style.padding='6px 8px';
+          delBtn.addEventListener('click', (function(idx){
+            return function(){ addons.splice(idx,1); refreshAddonUI(); calculate(); };
+          })(i));
+          tdDel.appendChild(delBtn);
+          tr.appendChild(tdDel);
+
+          tb.appendChild(tr);
+        }
+        table.appendChild(tb);
+        wrap.appendChild(table);
+      }
+      card.appendChild(wrap);
+    }
+
+    // Event wiring
+    byId('btnAddRow').addEventListener('click', function(){
+      addRow(); renderRows(); calculate();
+    });
+
+    byId('btnClear').addEventListener('click', function(){
+      rows = []; addons = []; renderRows(); refreshAddonUI(); calculate();
+    });
+
+    byId('btnSample').addEventListener('click', function(){
+      rows = [];
+      addRow({ name:'Front sidewalk – slab A', len:5, wid:5, sides:2, depthIn:1.0, foam:'RR401' });
+      addRow({ name:'Front sidewalk – slab B', len:5, wid:5, sides:1, depthIn:0.8, foam:'RR401' });
+      addRow({ name:'Driveway apron – corner', len:10, wid:10, sides:2, depthIn:1.5, foam:'RR501', rate:15.5 });
+      renderRows();
+      addons = [];
+      addAddonLine('Joint Caulk (LF)', 40, 4.00, 'Seal expansion joints at sidewalk');
+      refreshAddonUI();
+      calculate();
+    });
+
+    // Settings recalc
+    ['ratePerLb','minMode','minAmount','currency','rr201','rr401','rr501','rr601','sf1','sf2','sf3']
+      .forEach(function(id){
+        byId(id).addEventListener('input', calculate);
+      });
+
+    // Quick Add
+    byId('btnQuickAdd').addEventListener('click', function(){
+      var len = num(byId('qLen').value), wid = num(byId('qWid').value);
+      var depth = num(byId('qDepth').value);
+      var foam = byId('qFoam').value;
+      var rate = num(byId('qRate').value);
+      var c1 = clamp(parseInt(byId('qCount1').value,10)||0, 0, 10000);
+      var c2 = clamp(parseInt(byId('qCount2').value,10)||0, 0, 10000);
+      var c3 = clamp(parseInt(byId('qCount3').value,10)||0, 0, 10000);
+
+      function pushMany(count, sides, label){
+        for(var i=0;i<count;i++){
+          addRow({ name: 'Sidewalk '+label+' – '+(i+1), len:len, wid:wid, sides:sides, depthIn:depth, foam:foam, rate:rate });
+        }
+      }
+      pushMany(c1,1,'1-side');
+      pushMany(c2,2,'corner');
+      pushMany(c3,3,'3-side');
+      renderRows(); calculate();
+    });
+
+    byId('btnQuickExample').addEventListener('click', function(){
+      byId('qLen').value = 5; byId('qWid').value = 5; byId('qDepth').value = 1.2;
+      byId('qFoam').value = 'RR401'; byId('qRate').value = 14.25;
+      byId('qCount1').value = 0; byId('qCount2').value = 4; byId('qCount3').value = 0;
+      byId('btnQuickAdd').click();
+    });
+
+    // Add-on add
+    byId('btnAddAddon').addEventListener('click', function(){
+      var t = byId('addonType').value;
+      var q = byId('addonQty').value;
+      var r = byId('addonRate').value;
+      var d = byId('addonDesc').value;
+      addAddonLine(t,q,r,d);
+      byId('addonQty').value='0'; byId('addonRate').value='0.00'; byId('addonDesc').value='';
+      refreshAddonUI(); calculate();
+    });
+
+    // Export JSON
+    byId('btnCopyJSON').addEventListener('click', function(){
+      var s = getSettings();
+      var payload = {
+        settings: s,
+        rows: rows,
+        addons: addons,
+        totals: getTotalsSnapshot()
+      };
+      copyToClipboard(JSON.stringify(payload, null, 2));
+    });
+
+    // Export CSV
+    byId('btnCopyCSV').addEventListener('click', function(){
+      var csv = [];
+      csv.push(['Name','L(ft)','W(ft)','Area(sqft)','Sides','Depth(in)','Foam','Rate($/lb)','QtyOverride(lb)','TotalOverride($)','LineTotal($)'].join(','));
+      var s = getSettings();
+      var sf = function(n){ return (n===1?sf1:(n===2?sf2:sf3)); };
+      for(var i=0;i<rows.length;i++){
+        var r = rows[i];
+        var area = r.len * r.wid;
+        var vol_cy = area * (r.depthIn/12) / 27 * sf(r.sides);
+        var lbs = vol_cy * (s.foamConv[r.foam]||0);
+        var rate = r.rate;
+        var total = lbs * rate;
+        if(r.qtyOverride>0){ total = r.qtyOverride * rate; }
+        if(r.totalOverride>0){ total = r.totalOverride; }
+        // per-line minimums are applied to line totals in UI; reflect same here
+        if(s.minMode==='per_line' && s.minAmount>0 && total < s.minAmount){
+          total = s.minAmount;
+        }
+        csv.push([
+          safeCsv(r.name||''), r.len, r.wid, area.toFixed(2), r.sides, r.depthIn, r.foam, rate.toFixed(2),
+          r.qtyOverride||'', r.totalOverride||'', total.toFixed(2)
+        ].join(','));
+      }
+      copyToClipboard(csv.join('\n'));
+    });
+
+    byId('btnPrint').addEventListener('click', function(){
+      window.print();
+    });
+
+    function safeCsv(s){ return ('"'+String(s).replace(/"/g,'""')+'"'); }
+
+    function copyToClipboard(text){
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        alert('Copied to clipboard.');
+      } catch(e){
+        alert('Copy failed. You can manually copy from the dialog.');
+        prompt('Copy the data:', text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function getTotalsSnapshot(){
+      var s = getSettings();
+      var slab = 0, minsApplied = 0;
+      for(var i=0;i<rows.length;i++){
+        var r = rows[i];
+        var area = r.len * r.wid;
+        var vol_cy = area * (r.depthIn/12) / 27 * sideFactor(r.sides);
+        var lbs = vol_cy * (s.foamConv[r.foam]||0);
+        var rate = r.rate;
+        var total = lbs * rate;
+        if(r.qtyOverride>0){ total = r.qtyOverride * rate; }
+        if(r.totalOverride>0){ total = r.totalOverride; }
+        if(s.minMode==='per_line' && s.minAmount>0 && total < s.minAmount){
+          minsApplied += (s.minAmount - total);
+          total = s.minAmount;
+        }
+        slab += total;
+      }
+      var addon = 0; for(var j=0;j<addons.length;j++){ addon += addons[j].qty*addons[j].rate; }
+      var subtotalBeforeJobMin = slab + addon;
+      var grand = subtotalBeforeJobMin;
+      if(s.minMode==='per_job' && s.minAmount>0 && grand < s.minAmount){
+        minsApplied += (s.minAmount - grand);
+        grand = s.minAmount;
+      }
+      return {
+        slabSubtotal: slab, addonSubtotal: addon,
+        subtotal: subtotalBeforeJobMin, grandTotal: grand, minimumsApplied: minsApplied
+      };
+    }
+
+    // Initialize
+    addRow();
+    renderRows();
+    refreshAddonUI();
+    calculate();
+  })();
+  </script>
+</body>
+</html>
